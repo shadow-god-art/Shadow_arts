@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Cartoon Artist 3D Cinema | Art Store</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700;14..32,800&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none; /* better 3D feel */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000000;
+            color: #f0f0f0;
+            overflow-x: hidden;
+        }
+
+        /* 3D Canvas fills background */
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            display: block;
+        }
+
+        /* Main UI overlay */
+        .app {
+            position: relative;
+            z-index: 10;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem 2rem 4rem;
+            background: rgba(0,0,0,0.55);
+            backdrop-filter: blur(3px);
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .hero {
+            text-align: center;
+            margin-bottom: 2rem;
+            padding: 1rem;
+        }
+        h1 {
+            font-size: 3.2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #FFD966, #FF9F4A);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.5px;
+            text-shadow: 0 0 15px rgba(0,0,0,0.5);
+        }
+        .sub {
+            color: #ccc;
+            font-weight: 500;
+        }
+
+        /* Category Tabs (Amazon style) */
+        .category-tabs {
+            display: flex;
+            gap: 1rem;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin: 2rem 0 2rem;
+            border-bottom: 1px solid rgba(255,200,100,0.3);
+            padding-bottom: 0.75rem;
+        }
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #ddd;
+            font-size: 1.2rem;
+            font-weight: 600;
+            padding: 0.6rem 1.8rem;
+            cursor: pointer;
+            border-radius: 40px;
+            transition: 0.2s;
+            font-family: 'Inter', sans-serif;
+        }
+        .tab-btn.active {
+            background: #ff9f4a;
+            color: black;
+            box-shadow: 0 0 12px rgba(255,159,74,0.5);
+        }
+        .tab-btn:hover:not(.active) {
+            background: rgba(255,159,74,0.3);
+            color: white;
+        }
+
+        /* Product Grid (Amazon style cards) */
+        .products-section {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+        .products-section.active-section {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+        .product-card {
+            background: rgba(20,20,30,0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 28px;
+            overflow: hidden;
+            border: 1px solid rgba(255,200,100,0.3);
+            transition: all 0.25s ease;
+            cursor: pointer;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.3);
+        }
+        .product-card:hover {
+            transform: translateY(-8px);
+            border-color: #ffaa44;
+            box-shadow: 0 25px 40px rgba(0,0,0,0.5);
+        }
+        .card-img {
+            height: 240px;
+            background: #1e1e2a;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .card-img img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 0.3s;
+        }
+        .product-card:hover .card-img img {
+            transform: scale(1.03);
+        }
+        .card-info {
+            padding: 1.2rem;
+        }
+        .product-title {
+            font-weight: 800;
+            font-size: 1.3rem;
+        }
+        .product-price {
+            color: #ffaa44;
+            font-size: 1.5rem;
+            font-weight: bold;
+            margin: 8px 0;
+        }
+        .rating {
+            color: #ffb83b;
+            margin: 5px 0;
+        }
+
+        /* ----- DETAIL MODAL (Amazon product detail view) ----- */
+        .detail-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(10px);
+        }
+        .detail-container {
+            background: #111218;
+            max-width: 1100px;
+            width: 90%;
+            border-radius: 48px;
+            display: flex;
+            flex-wrap: wrap;
+            overflow: hidden;
+            border: 1px solid #ffaa44;
+            box-shadow: 0 30px 50px rgba(0,0,0,0.6);
+            position: relative;
+        }
+        .detail-left {
+            flex: 1.2;
+            background: #0a0a10;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+        .detail-left img {
+            width: 100%;
+            max-height: 450px;
+            object-fit: contain;
+            border-radius: 24px;
+        }
+        .detail-right {
+            flex: 1;
+            padding: 2rem;
+            color: white;
+        }
+        .detail-title {
+            font-size: 2rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+        }
+        .detail-price {
+            font-size: 2rem;
+            color: #ffaa44;
+            font-weight: bold;
+            margin: 1rem 0;
+        }
+        .detail-desc {
+            color: #ccc;
+            line-height: 1.5;
+            margin: 1rem 0;
+        }
+        .buy-actions {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+        .btn-wa {
+            background: #25D366;
+            color: black;
+            padding: 12px 28px;
+            border-radius: 40px;
+            text-decoration: none;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-qr {
+            background: #ff9f4a;
+            color: black;
+            padding: 12px 28px;
+            border-radius: 40px;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+        }
+        .close-detail {
+            position: absolute;
+            top: 20px;
+            right: 25px;
+            font-size: 32px;
+            cursor: pointer;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Custom form for commissions */
+        .commission-panel {
+            background: rgba(0,0,0,0.6);
+            padding: 1.5rem;
+            border-radius: 32px;
+            margin-top: 2rem;
+            border: 1px solid #ffaa4455;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px,1fr));
+            gap: 1rem;
+        }
+        input, select, textarea {
+            background: #1e1e2a;
+            border: 1px solid #ffaa66;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 28px;
+            width: 100%;
+        }
+        .btn-submit-custom {
+            background: #6c5ce7;
+            margin-top: 1rem;
+        }
+        footer {
+            text-align: center;
+            margin-top: 3rem;
+            font-size: 0.8rem;
+            color: #aaa;
+        }
+        @media (max-width: 760px) {
+            .app { padding: 1rem; }
+            .detail-container { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<div class="app">
+    <div class="hero">
+        <h1>🎨 CINEMA ART STORE</h1>
+        <div class="sub">✨ 3D immersive gallery • Rotate floating tools with your mouse ✨</div>
+    </div>
+
+    <!-- Amazon style tabs -->
+    <div class="category-tabs">
+        <button class="tab-btn active" data-tab="art">🖼️ Ready Made Art</button>
+        <button class="tab-btn" data-tab="keychain">🔑 Keychains & Accessories</button>
+        <button class="tab-btn" data-tab="custom">✏️ Custom Artwork</button>
+    </div>
+
+    <!-- Section 1: Art -->
+    <div id="art-section" class="products-section active-section">
+        <div class="product-grid" id="artGrid"></div>
+    </div>
+
+    <!-- Section 2: Keychain -->
+    <div id="keychain-section" class="products-section">
+        <div class="product-grid" id="keychainGrid"></div>
+    </div>
+
+    <!-- Section 3: Custom artwork (commission form + style) -->
+    <div id="custom-section" class="products-section">
+        <div class="commission-panel">
+            <h2 style="margin-bottom: 1rem;"><i class="fas fa-draw-polygon"></i> Order a Personalized Drawing</h2>
+            <div class="form-grid">
+                <input type="text" id="custName" placeholder="Full Name *">
+                <textarea id="refDesc" rows="2" placeholder="Reference / description / any image link *"></textarea>
+                <select id="sheetSizeCustom">
+                    <option value="A5">A5 (+₹0)</option>
+                    <option value="A4">A4 (+₹50)</option>
+                    <option value="A3">A3 (+₹100)</option>
+                </select>
+                <div style="display: flex; gap: 1rem;">
+                    <label><input type="radio" name="colorOpt" value="coloured" checked> Coloured (₹400)</label>
+                    <label><input type="radio" name="colorOpt" value="uncoloured"> Uncoloured (₹300)</label>
+                </div>
+                <input type="text" id="addressLine" placeholder="Address *">
+                <input type="text" id="pincodeLine" placeholder="Pincode *">
+            </div>
+            <button id="customOrderBtn" class="btn-qr" style="width:100%; margin-top: 1.5rem;">✨ Place Commission (WhatsApp/QR) ✨</button>
+            <div id="pricePreviewCustom" class="price" style="margin-top: 1rem; text-align:center;">Total: ₹400</div>
+        </div>
+    </div>
+    <footer>🖌️ Rotate the 3D scene with your mouse • Cinematic lights • Art supplies floating</footer>
+</div>
+
+<!-- Product Detail Modal (Amazon style) -->
+<div id="detailModal" class="detail-modal">
+    <div class="detail-container">
+        <span class="close-detail">&times;</span>
+        <div class="detail-left">
+            <img id="detailImg" src="" alt="product">
+        </div>
+        <div class="detail-right">
+            <div id="detailTitle" class="detail-title"></div>
+            <div id="detailPrice" class="detail-price"></div>
+            <div id="detailDesc" class="detail-desc"></div>
+            <div class="buy-actions">
+                <button id="modalQRBtn" class="btn-qr"><i class="fas fa-qrcode"></i> Pay with QR</button>
+                <a id="modalWALink" class="btn-wa" href="#" target="_blank"><i class="fab fa-whatsapp"></i> Buy on WhatsApp</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Three.js + mouse rotation -->
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+
+    // --- CINEMATIC 3D SCENE WITH MOUSE ROTATION ---
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+    scene.fog = new THREE.FogExp2(0x000000, 0.025);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 2, 9);
+    
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    // Lights: cinematic spot + fill
+    const ambientLight = new THREE.AmbientLight(0x222222);
+    scene.add(ambientLight);
+    const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+    mainLight.position.set(3, 5, 4);
+    mainLight.castShadow = true;
+    scene.add(mainLight);
+    const backLight = new THREE.PointLight(0xffaa66, 0.6);
+    backLight.position.set(-2, 1, -3);
+    scene.add(backLight);
+    const fillLight = new THREE.PointLight(0x88aaff, 0.4);
+    fillLight.position.set(1, 2, 3);
+    scene.add(fillLight);
+    const rimLight = new THREE.PointLight(0xff9966, 0.7);
+    rimLight.position.set(1, 2, -2);
+    scene.add(rimLight);
+
+    // floating objects group
+    const artGroup = new THREE.Group();
+    // Pencil
+    const pencilGeo = new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8);
+    const pencilMat = new THREE.MeshStandardMaterial({ color: 0xf4d03f, roughness: 0.2, metalness: 0.1 });
+    const pencilBody = new THREE.Mesh(pencilGeo, pencilMat);
+    const tipGeo = new THREE.ConeGeometry(0.12, 0.35, 6);
+    const tipMat = new THREE.MeshStandardMaterial({ color: 0xe67e22 });
+    const tip = new THREE.Mesh(tipGeo, tipMat);
+    tip.position.y = 0.65;
+    const pencil = new THREE.Group();
+    pencil.add(pencilBody, tip);
+    pencil.position.set(1.4, 0.2, -1.2);
+    artGroup.add(pencil);
+    
+    // Brush
+    const brushHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.9), new THREE.MeshStandardMaterial({ color: 0xcc8855 }));
+    const brushHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.4, 8), new THREE.MeshStandardMaterial({ color: 0xff7777 }));
+    brushHead.position.y = 0.5;
+    const brush = new THREE.Group();
+    brush.add(brushHandle, brushHead);
+    brush.position.set(-1.3, 0.5, -0.9);
+    artGroup.add(brush);
+    
+    // Canvas frame
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.08, 0.9), new THREE.MeshStandardMaterial({ color: 0xbc9a6c, metalness: 0.3 }));
+    const canvasPaper = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.02, 0.75), new THREE.MeshStandardMaterial({ color: 0xfef5e6 }));
+    canvasPaper.position.z = 0.05;
+    const canvasGroup = new THREE.Group();
+    canvasGroup.add(frame, canvasPaper);
+    canvasGroup.position.set(-0.7, -0.4, 1.2);
+    artGroup.add(canvasGroup);
+    
+    // Eraser
+    const eraser = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.2, 0.35), new THREE.MeshStandardMaterial({ color: 0xffaabb, emissive: 0x331100 }));
+    eraser.position.set(0.9, -0.3, 1.5);
+    artGroup.add(eraser);
+    
+    // floating spheres / magical dust
+    const dustMat = new THREE.MeshStandardMaterial({ color: 0xffaa66, emissive: 0x442200 });
+    for (let i = 0; i < 60; i++) {
+        const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.045, 5, 5), dustMat);
+        sphere.position.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 4 + 0.5, (Math.random() - 0.5) * 5 - 1);
+        artGroup.add(sphere);
+    }
+    scene.add(artGroup);
+
+    // Mouse rotation variables
+    let mouseX = 0, mouseY = 0;
+    let targetRotationX = 0, targetRotationY = 0;
+    document.addEventListener('mousemove', (event) => {
+        mouseX = (event.clientX / window.innerWidth) * 2 - 1;
+        mouseY = (event.clientY / window.innerHeight) * 2 - 1;
+        targetRotationY = mouseX * 0.8;
+        targetRotationX = mouseY * 0.4;
+    });
+
+    let time = 0;
+    function animateScene() {
+        requestAnimationFrame(animateScene);
+        time += 0.008;
+        // smooth cinematic rotation
+        artGroup.rotation.y += (targetRotationY - artGroup.rotation.y) * 0.05;
+        artGroup.rotation.x += (targetRotationX - artGroup.rotation.x) * 0.05;
+        // floating bob
+        artGroup.children.forEach((child, idx) => {
+            if (child.isGroup || child.isMesh) {
+                child.position.y += Math.sin(time * 1.5 + idx) * 0.0015;
+            }
+        });
+        camera.lookAt(0, 0.5, 0);
+        renderer.render(scene, camera);
+    }
+    animateScene();
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+</script>
+
+<script type="text/javascript">
+    // ---------- PRODUCT DATABASE (with serial image naming) ----------
+    // Art products: img1.jpg ... img4.jpg
+    const artProducts = [
+        { id: 1, name: "Sunshine Giraffe", desc: "Playful cartoon giraffe with floral crown, premium print on archival paper. Vibrant colors, perfect for kids room.", price: 250, img: "img1.jpg" },
+        { id: 2, name: "Magical Cat Wizard", desc: "Whimsical cat casting spells with glowing wand. High-quality giclée, detailed linework.", price: 250, img: "img2.jpg" },
+        { id: 3, name: "Dancing Cactus", desc: "Funky cactus with maracas, energetic illustration, A4 size digital print.", price: 250, img: "img3.jpg" },
+        { id: 4, name: "Rainbow Sloth", desc: "Chill sloth hanging on rainbow with pastel gradients. Perfect gift for sloth lovers.", price: 250, img: "img4.jpg" }
+    ];
+    // Keychains: img5.jpg ... img8.jpg
+    const keychainProducts = [
+        { id: 1, name: "Cartoon Cat Keychain", desc: "Acrylic double-sided cat with bell, metal clasp and durable print.", price: 100, img: "img5.jpg" },
+        { id: 2, name: "Glow-in-dark Alien", desc: "Space alien with glow effect, soft PVC keyring, glows at night.", price: 100, img: "img6.jpg" },
+        { id: 3, name: "Dinosaur Bag Charm", desc: "Adorable T-rex with spikes, perfect for backpacks, lightweight.", price: 100, img: "img7.jpg" },
+        { id: 4, name: "Panda Accessory Set", desc: "Mini panda keychain + phone charm set, eco-friendly resin.", price: 100, img: "img8.jpg" }
+    ];
+
+    // Render grids
+    function renderProductGrid(containerId, products) {
+        const grid = document.getElementById(containerId);
+        if (!grid) return;
+        grid.innerHTML = '';
+        products.forEach(prod => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `
+                <div class="card-img"><img src="${prod.img}" alt="${prod.name}" onerror="this.src='https://placehold.co/400x300?text=Missing+Image'"></div>
+                <div class="card-info">
+                    <div class="product-title">${prod.name}</div>
+                    <div class="rating"><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star"></i><i class="fas fa-star-half-alt"></i></div>
+                    <div class="product-price">₹${prod.price}</div>
+                </div>
+            `;
+            card.addEventListener('click', () => openDetailModal(prod, 'product'));
+            grid.appendChild(card);
+        });
+    }
+
+    renderProductGrid('artGrid', artProducts);
+    renderProductGrid('keychainGrid', keychainProducts);
+
+    // Modal & WhatsApp / QR logic
+    const modal = document.getElementById('detailModal');
+    const detailImg = document.getElementById('detailImg');
+    const detailTitle = document.getElementById('detailTitle');
+    const detailPrice = document.getElementById('detailPrice');
+    const detailDesc = document.getElementById('detailDesc');
+    const modalQRBtn = document.getElementById('modalQRBtn');
+    const modalWALink = document.getElementById('modalWALink');
+    const phoneNumber = "9876614958";
+    let currentProduct = null;
+
+    function openDetailModal(product, type) {
+        currentProduct = product;
+        detailImg.src = product.img;
+        detailImg.onerror = () => { detailImg.src = 'https://placehold.co/400x400?text=Image+Not+Found'; };
+        detailTitle.innerText = product.name;
+        detailPrice.innerText = `₹${product.price}`;
+        detailDesc.innerText = product.desc;
+        
+        const waMsg = encodeURIComponent(`Hi! I want to buy "${product.name}" for ₹${product.price} from Cinema Art Store. Please share payment details.`);
+        modalWALink.href = `https://wa.me/${phoneNumber}?text=${waMsg}`;
+        modalQRBtn.onclick = () => {
+            // Show QR popup (simple alert with QR concept) - better open modal with QR image
+            alert(`💳 Scan QR code to pay ₹${product.price}\nUPI ID: ${phoneNumber}@ibl\nOr use QR image named "QR.jpg" in website folder. After payment send screenshot on WhatsApp.`);
+            // optional: could redirect but we keep simple
+        };
+        modal.style.display = 'flex';
+    }
+
+    function closeDetailModal() {
+        modal.style.display = 'none';
+    }
+    document.querySelector('.close-detail').addEventListener('click', closeDetailModal);
+    window.addEventListener('click', (e) => { if(e.target === modal) closeDetailModal(); });
+
+    // ---------- TAB SWITCHING (Amazon style sections) ----------
+    const tabs = document.querySelectorAll('.tab-btn');
+    const sections = {
+        art: document.getElementById('art-section'),
+        keychain: document.getElementById('keychain-section'),
+        custom: document.getElementById('custom-section')
+    };
+    tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tabId = btn.getAttribute('data-tab');
+            Object.values(sections).forEach(sec => sec.classList.remove('active-section'));
+            sections[tabId].classList.add('active-section');
+            tabs.forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+        });
+    });
+
+    // ---------- Custom Artwork pricing + order via WhatsApp/QR ----------
+    const sheetExtra = { "A5": 0, "A4": 50, "A3": 100 };
+    const colorPrices = { "coloured": 400, "uncoloured": 300 };
+    const sheetSelect = document.getElementById('sheetSizeCustom');
+    const colorRadios = document.querySelectorAll('input[name="colorOpt"]');
+    const priceSpan = document.getElementById('pricePreviewCustom');
+    function updateCustomPrice() {
+        let color = "coloured";
+        for(let r of colorRadios) if(r.checked) { color = r.value; break; }
+        let base = colorPrices[color];
+        let extra = sheetExtra[sheetSelect.value];
+        let total = base + extra;
+        priceSpan.innerText = `💰 Total: ₹${total} (Base + size)`;
+        return total;
+    }
+    sheetSelect.addEventListener('change', updateCustomPrice);
+    colorRadios.forEach(r => r.addEventListener('change', updateCustomPrice));
+    updateCustomPrice();
+
+    const customBtn = document.getElementById('customOrderBtn');
+    customBtn.addEventListener('click', () => {
+        const name = document.getElementById('custName').value.trim();
+        const ref = document.getElementById('refDesc').value.trim();
+        const address = document.getElementById('addressLine').value.trim();
+        const pincode = document.getElementById('pincodeLine').value.trim();
+        const size = sheetSelect.value;
+        let color = "";
+        for(let r of colorRadios) if(r.checked) { color = r.value === "coloured" ? "Coloured" : "Uncoloured"; break; }
+        if(!name || !ref || !address || !pincode) { alert("Please fill all fields (Name, Reference, Address, Pincode)"); return; }
+        if(!/^\d{6}$/.test(pincode)) { alert("Pincode must be 6 digits"); return; }
+        const totalPrice = updateCustomPrice();
+        const orderMsg = `🎨 CUSTOM ORDER\nName: ${name}\nRef: ${ref}\nSize: ${size}\nStyle: ${color}\nAddress: ${address}, Pincode: ${pincode}\nTotal: ₹${totalPrice}`;
+        const waLink = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(orderMsg)}`;
+        // show QR/payment option
+        alert(`💎 Custom artwork total ₹${totalPrice}\nPay via UPI ID: ${phoneNumber}@ibl or scan QR (QR.jpg). Click OK to continue on WhatsApp.`);
+        window.open(waLink, '_blank');
+    });
+
+    // console instructions for images
+    console.log("🎬 CINEMA 3D MODE ACTIVE | Move mouse to rotate pencils/brushes | Use img1.jpg..img8.jpg and QR.jpg in root folder");
+    window.updateProductImg = function(type, serial, newPath) {
+        if(type === 'art') { if(artProducts[serial-1]) artProducts[serial-1].img = newPath; renderProductGrid('artGrid', artProducts); }
+        else if(type === 'keychain') { if(keychainProducts[serial-1]) keychainProducts[serial-1].img = newPath; renderProductGrid('keychainGrid', keychainProducts); }
+        else console.log("use type 'art' or 'keychain'");
+    };
+</script>
+</body>
+</html>
